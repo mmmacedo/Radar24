@@ -1,0 +1,66 @@
+# Noticias de ontem - fontes RSS
+# Status: URLs NAO testadas ainda (rode checar_feeds.py no seu computador).
+# tipo: nacional | internacional | checagem
+# Cada fonte tem o pais de origem, para comparar como cada pais retratou o fato.
+# grupo (opcional): veiculos do mesmo grupo contam como UMA fonte na regra de repercussao.
+
+fontes:
+  # ---------- Brasil ----------
+  - {nome: G1,             grupo: Globo, pais: BR, idioma: pt, tipo: nacional, url: "https://g1.globo.com/rss/g1/"}
+  - {nome: Folha,          grupo: Grupo Folha, pais: BR, idioma: pt, tipo: nacional, url: "https://feeds.folha.uol.com.br/emcimadahora/rss091.xml"}
+  - {nome: BBC Brasil,     pais: BR, idioma: pt, tipo: nacional, url: "https://feeds.bbci.co.uk/portuguese/rss.xml"}
+  - {nome: Agencia Brasil, pais: BR, idioma: pt, tipo: nacional, url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"}
+  - {nome: CNN Brasil,     pais: BR, idioma: pt, tipo: nacional, url: "https://www.cnnbrasil.com.br/feed/"}
+  - {nome: Poder360,       pais: BR, idioma: pt, tipo: nacional, url: "https://www.poder360.com.br/feed/"}
+  - {nome: UOL,            grupo: Grupo Folha, pais: BR, idioma: pt, tipo: nacional, url: "https://rss.uol.com.br/feed/noticias.xml"}
+
+  # ---------- Checagem (usadas para derrubar boatos, nao contam como repercussao) ----------
+  - {nome: Aos Fatos,      pais: BR, idioma: pt, tipo: checagem, url: "https://www.aosfatos.org/noticias/feed/"}
+  - {nome: Lupa,           pais: BR, idioma: pt, tipo: checagem, url: "https://lupa.uol.com.br/feed/"}
+
+  # ---------- Internacionais (por pais) ----------
+  - {nome: NYT World,        pais: US, idioma: en, tipo: internacional, url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"}
+  - {nome: NPR,              pais: US, idioma: en, tipo: internacional, url: "https://feeds.npr.org/1001/rss.xml"}
+  - {nome: BBC World,        pais: GB, idioma: en, tipo: internacional, url: "https://feeds.bbci.co.uk/news/world/rss.xml"}
+  - {nome: Guardian World,   pais: GB, idioma: en, tipo: internacional, url: "https://www.theguardian.com/world/rss"}
+  - {nome: Le Monde,         pais: FR, idioma: fr, tipo: internacional, url: "https://www.lemonde.fr/rss/une.xml"}
+  - {nome: France 24,        pais: FR, idioma: en, tipo: internacional, url: "https://www.france24.com/en/rss"}
+  - {nome: DW,               pais: DE, idioma: en, tipo: internacional, url: "https://rss.dw.com/rdf/rss-en-all"}
+  - {nome: Spiegel Intl,     pais: DE, idioma: en, tipo: internacional, url: "https://www.spiegel.de/international/index.rss"}
+  - {nome: El Pais,          pais: ES, idioma: es, tipo: internacional, url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"}
+  - {nome: RTP,              pais: PT, idioma: pt, tipo: internacional, url: "https://www.rtp.pt/noticias/rss"}
+  - {nome: Clarin,           pais: AR, idioma: es, tipo: internacional, url: "https://www.clarin.com/rss/lo-ultimo/"}
+  - {nome: La Nacion,        pais: AR, idioma: es, tipo: internacional, url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/"}
+  - {nome: El Universal,     pais: MX, idioma: es, tipo: internacional, url: "https://www.eluniversal.com.mx/rss.xml"}
+  - {nome: CBC World,        pais: CA, idioma: en, tipo: internacional, url: "https://www.cbc.ca/webfeed/rss/rss-world"}
+  - {nome: China Daily,      pais: CN, idioma: en, tipo: internacional, url: "https://www.chinadaily.com.cn/rss/world_rss.xml", estatal: true}
+  - {nome: CGTN,             pais: CN, idioma: en, tipo: internacional, url: "https://www.cgtn.com/subscribe/rss/section/world.xml", estatal: true}
+  - {nome: SCMP,             pais: HK, idioma: en, tipo: internacional, url: "https://www.scmp.com/rss/91/feed"}
+  - {nome: TASS,             pais: RU, idioma: en, tipo: internacional, url: "https://tass.com/rss/v2.xml", estatal: true}
+  - {nome: Kyiv Independent, pais: UA, idioma: en, tipo: internacional, url: "https://kyivindependent.com/rss/"}
+  - {nome: The Hindu,        pais: IN, idioma: en, tipo: internacional, url: "https://www.thehindu.com/news/international/feeder/default.rss"}
+  - {nome: Japan Times,      pais: JP, idioma: en, tipo: internacional, url: "https://www.japantimes.co.jp/feed/"}
+  - {nome: Al Jazeera,       pais: QA, idioma: en, tipo: internacional, url: "https://www.aljazeera.com/xml/rss/all.xml"}
+  - {nome: Times of Israel,  pais: IL, idioma: en, tipo: internacional, url: "https://www.timesofisrael.com/feed/"}
+  - {nome: News24,           pais: ZA, idioma: en, tipo: internacional, url: "https://feeds.news24.com/articles/news24/TopStories/rss"}
+  - {nome: ABC Australia,    pais: AU, idioma: en, tipo: internacional, url: "https://www.abc.net.au/news/feed/2942460/rss.xml"}
+
+regras:
+  janela: "dia anterior, 00:00 a 23:59 no fuso America/Sao_Paulo"
+  fuso: America/Sao_Paulo
+  similaridade_minima: 0.55  # 0 a 1; mais alto = grupos mais rigorosos
+  nacional:
+    min_veiculos: 3          # mesmo fato em pelo menos 3 veiculos diferentes
+  internacional:
+    min_veiculos: 3
+    min_paises: 2            # e em pelo menos 2 paises diferentes
+  comparacao_entre_paises:
+    ativar_quando_paises: 3  # fato coberto por 3+ paises gera a secao "como cada pais retratou"
+    max_paises_no_resumo: 5  # prioriza os paises diretamente envolvidos no fato
+  descartar_se:
+    - "desmentido por agencia de checagem no mesmo periodo"
+    - "so aparece em uma fonte ou em fontes do mesmo grupo"
+    - "manchete sensacionalista sem fato novo (avaliado pela IA no passo 3)"
+  limite_diario:
+    nacionais: 5
+    internacionais: 5
