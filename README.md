@@ -26,7 +26,7 @@ das últimas 48 horas). Fontes só com RSS podem perder matérias da manhã.
 No Windows, `diario.bat` faz tudo isso com o `.venv`. Para agendar à meia-noite
 (rode no PowerShell):
 
-    schtasks /Create /TN "Radar24 diario" /SC DAILY /ST 00:05 /TR "D:\Programacao\Radar24\diario.bat" /F
+    schtasks /Create /TN "Radar24 diario" /SC DAILY /ST 00:30 /TR "D:\Programacao\Radar24\diario.bat" /F
 
 Para remover: `schtasks /Delete /TN "Radar24 diario" /F`. O computador precisa estar
 ligado nesse horário. O registro de cada execução fica em `diario.log`.
