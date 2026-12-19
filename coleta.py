@@ -22,6 +22,12 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import feedparser
+import truststore
+
+# Valida os certificados pelo Windows, não pelo OpenSSL do Python. O OpenSSL pode usar a cópia
+# vencida da raiz ISRG Root X2 que o Windows guarda e recusar sites da Let's Encrypt
+# ("certificate has expired"). A verificação continua ligada.
+truststore.inject_into_ssl()
 
 AGENTE = "Mozilla/5.0 (noticias-de-ontem; leitor RSS pessoal)"
 NAVEGADOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
@@ -94,7 +100,9 @@ def _ler_rss(fonte: dict, fuso: ZoneInfo) -> list[dict]:
     return itens
 
 
-def _data_iso(texto: str) -> datetime | None:
+def _data_iso(texto: str, fuso: ZoneInfo) -> datetime | None:
+    """Data com hora e sem fuso conta como UTC. Data só de dia (ex.: Aos Fatos) é o dia no nosso
+    fuso: lida como UTC, a meia-noite cairia no dia anterior."""
     texto = (texto or "").strip()
     if not texto:
         return None
@@ -102,7 +110,9 @@ def _data_iso(texto: str) -> datetime | None:
         data = datetime.fromisoformat(texto.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return data if data.tzinfo else data.replace(tzinfo=timezone.utc)
+    if data.tzinfo:
+        return data
+    return data.replace(tzinfo=fuso if re.fullmatch(r"\d{4}-\d{2}-\d{2}", texto) else timezone.utc)
 
 
 def _titulo_do_link(link: str) -> str:
@@ -120,6 +130,8 @@ def _ler_sitemap(fonte: dict, url: str, fuso: ZoneInfo, dia_fixo: date | None = 
         conteudo = resposta.read()
     if conteudo[:2] == b"\x1f\x8b":
         conteudo = gzip.decompress(conteudo)
+    # Aos Fatos declara o namespace do sitemap com https://; o padrão é http://.
+    conteudo = conteudo.replace(b"https://www.sitemaps.org/schemas/", b"http://www.sitemaps.org/schemas/")
     raiz = ET.fromstring(conteudo)
     filtro = fonte.get("sitemap_filtro")
     itens = []
@@ -131,9 +143,9 @@ def _ler_sitemap(fonte: dict, url: str, fuso: ZoneInfo, dia_fixo: date | None = 
         titulo, publicado = "", None
         if noticia is not None:
             titulo = noticia.findtext(f"{_NS_NEWS}title") or ""
-            publicado = _data_iso(noticia.findtext(f"{_NS_NEWS}publication_date"))
+            publicado = _data_iso(noticia.findtext(f"{_NS_NEWS}publication_date"), fuso)
         if publicado is None:
-            publicado = _data_iso(url_el.findtext(f"{_NS_SITEMAP}lastmod"))
+            publicado = _data_iso(url_el.findtext(f"{_NS_SITEMAP}lastmod"), fuso)
         if publicado is None:
             continue
         item = _item(fonte, titulo or _titulo_do_link(link), "", link, publicado, fuso, "sitemap")

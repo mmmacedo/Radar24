@@ -32,6 +32,8 @@ from zoneinfo import ZoneInfo
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
+from agrupamento import avaliar as avaliar_regras
+
 PASTA = Path(__file__).resolve().parent
 LLM_PADRAO = {"url": "http://127.0.0.1:8131/v1", "modelo": "", "temperatura": 0.2, "timeout": 600,
               "iniciar": None, "espera_inicio": 180, "tentativas": 3, "max_tokens": 1500}
@@ -45,7 +47,17 @@ INSTRUCOES = """Você é o editor do "Notícias de ontem", um resumo diário em 
 com só os fatos importantes do dia anterior, já repercutidos por vários veículos.
 
 Você recebe UM grupo de matérias de veículos diferentes sobre o mesmo assunto, com título e, \
-quando houver, a descrição da matéria. Responda só com JSON:
+quando houver, a descrição da matéria. O agrupamento é automático e às vezes mistura assuntos. \
+Responda só com JSON:
+- "fato": uma frase dizendo qual é o fato principal do grupo: o que aparece em mais veículos \
+diferentes. Um tema em comum (saúde, economia, crime) não basta: é um acontecimento específico. Dois acontecimentos independentes nunca viram um fato só, \
+mesmo que falem do mesmo assunto: não junte os dois com "e" ou "enquanto". Se houver mais de um, \
+escolha o que aparece em mais veículos e ignore o resto. Exemplo: "campanha de vacinação contra a \
+gripe começa" e "estudo testa remédio contra Alzheimer" são dois fatos, embora ambos sejam de saúde.
+- "materias_do_fato": os números (campo "numero") de TODAS as matérias que tratam desse fato, em \
+qualquer idioma, incluindo reações, análises e checagens sobre ele. Deixe de fora as de outro \
+acontecimento, mesmo com tema parecido ou de outro país. Confira uma por uma: se a matéria \
+existiria mesmo sem o fato ter acontecido, ela fica de fora. Todos os outros campos usam só essas matérias.
 - "sobre_o_brasil": true se o fato aconteceu no Brasil ou trata de governo, política, economia \
 ou sociedade brasileira; false se aconteceu em outro país, mesmo que jornais brasileiros tenham noticiado.
 - "relevancia": nota de 0 a 10 para o impacto real na vida das pessoas e o interesse público. \
@@ -62,7 +74,7 @@ Um assunto polêmico, um conflito político ou uma palavra forte num título NÃ
 Copie nomes, cargos, números e placares exatamente como aparecem; se as matérias divergirem \
 num número, use o da maioria ou omita. Não diga quais veículos publicaram, não use frases \
 como "as agências confirmam" e não acrescente contexto que não esteja nas matérias. \
-Se as matérias tratarem de mais de um fato, resuma só o principal e ignore as outras. \
+Resuma só o que está em "fato" e ignore as matérias fora de "materias_do_fato". \
 Escreva tudo em português do Brasil: traduza citações e expressões em inglês, espanhol ou \
 francês, e use termos brasileiros (cúpula, não cimeira). Não use palavras estrangeiras.
 - "por_pais": se "comparar_paises" for true, até {max_paises} entradas, priorizando os países \
@@ -77,6 +89,9 @@ class Pais(BaseModel):
 
 
 class Avaliacao(BaseModel):
+    # Vêm primeiro de propósito: o modelo decide o fato antes de dar nota e resumir.
+    fato: str
+    materias_do_fato: list[int]
     sobre_o_brasil: bool
     relevancia: int = Field(ge=0, le=10)
     sensacionalista: bool
@@ -155,10 +170,16 @@ def _entrada(grupo: dict) -> str:
         "comparar_paises": grupo["comparar_paises"],
         "paises": grupo["paises"],
         "materias": [
-            {k: m[k] for k in ("fonte", "pais", "tipo", "estatal", "titulo", "resumo")}
-            for m in grupo["materias"]
+            {"numero": n, **{k: m[k] for k in ("fonte", "pais", "tipo", "estatal", "titulo", "resumo")}}
+            for n, m in enumerate(grupo["materias"], 1)
         ],
     }, ensure_ascii=False)
+
+
+def _materias_do_fato(av: Avaliacao, grupo: dict) -> list[dict]:
+    """As matérias que o modelo marcou como sendo do fato resumido (ignora números que não existem)."""
+    marcadas = set(av.materias_do_fato)
+    return [m for n, m in enumerate(grupo["materias"], 1) if n in marcadas]
 
 
 def _simples(texto: str) -> str:
@@ -174,10 +195,10 @@ rio janeiro minas gerais corte penal internacional nacoes unidas otan governo fe
 _NOME = re.compile(r"\b[A-ZÀ-Ý][\wÀ-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÀ-Ý][\wÀ-ÿ]+)+")
 
 
-def _sem_lastro(av: Avaliacao, grupo: dict) -> list[str]:
-    """Números e nomes próprios do resumo que não aparecem em nenhuma matéria do grupo.
+def _sem_lastro(av: Avaliacao, materias: list[dict]) -> list[str]:
+    """Números e nomes próprios do resumo que não aparecem em nenhuma das matérias do fato.
     Pega invenções como trocar Fux por Moraes. Não confere a moeda nem o contexto."""
-    fonte = " ".join(f"{m['titulo']} {m.get('resumo', '')}" for m in grupo["materias"])
+    fonte = " ".join(f"{m['titulo']} {m.get('resumo', '')}" for m in materias)
     fonte_simples = f" {_simples(fonte)} "
     numeros_fonte = {re.sub(r"[.,]", "", n) for n in _NUMERO.findall(fonte)}
     texto = f"{av.titulo}. {av.resumo}"
@@ -208,7 +229,7 @@ def avaliar(grupo: dict, llm: dict, sistema: str) -> Avaliacao | None:
             print(f"    resposta inválida (tentativa {tentativa + 1}): {erro.errors()[0]['msg']}")
             continue
         # Pedir correção ao modelo piorava textos certos; agora só marca para revisão.
-        av.conferir = _sem_lastro(av, grupo)
+        av.conferir = _sem_lastro(av, _materias_do_fato(av, grupo))
         if av.conferir:
             print(f"    conferir: {', '.join(av.conferir)}")
         return av
@@ -233,9 +254,38 @@ def _sem_repeticao(aprovadas: list[tuple[dict, Avaliacao]], limiar: float = 0.85
     return [ordem[n] for n in ficam], repetidas
 
 
+def escolher_links(escolhidas: list[tuple[dict, Avaliacao]]) -> None:
+    """Grava em grupo["fontes"] uma matéria por veículo: entre as do fato, a mais parecida com o
+    título e o resumo finais (um veículo pode ter várias, e a primeira nem sempre é a principal)."""
+    if not escolhidas:
+        return
+    from agrupamento import vetorizar
+    listas = [[m for m in g["materias"] if m["tipo"] != "checagem" and m["link"]] for g, _ in escolhidas]
+    textos = []
+    for (_, av), materias in zip(escolhidas, listas):
+        textos += [f"{av.titulo}. {av.resumo}"] + [f"{m['titulo']}. {m.get('resumo', '')}" for m in materias]
+    vetores = vetorizar(textos)
+    inicio = 0
+    for (grupo, _), materias in zip(escolhidas, listas):
+        resumo = vetores[inicio]
+        melhor: dict[str, tuple[float, dict]] = {}
+        for m, vetor in zip(materias, vetores[inicio + 1:inicio + 1 + len(materias)]):
+            nota = float(vetor @ resumo)
+            if m["fonte"] not in melhor or nota > melhor[m["fonte"]][0]:
+                melhor[m["fonte"]] = (nota, m)
+        grupo["fontes"] = [m for _, m in melhor.values()]
+        inicio += 1 + len(materias)
+
+
 def _chave(grupo: dict) -> str:
     links = sorted(m["link"] for m in grupo["materias"] if m["link"])
     return links[0] if links else grupo["titulo_representativo"]
+
+
+def _conteudo(grupo: dict) -> list[str]:
+    """Identifica as matérias do grupo, na ordem. Os números de materias_do_fato só valem para
+    esta lista: se uma nova coleta mudar o grupo, a avaliação salva não serve mais."""
+    return [m["link"] or m["titulo"] for m in grupo["materias"]]
 
 
 def _avaliar_com_retomada(grupo: dict, llm: dict, sistema: str, servidor):
@@ -272,12 +322,9 @@ def relatorio_md(dia: date, escolhidas: list[tuple[dict, Avaliacao]], descartada
                 linhas.append("**Como cada país retratou:**")
                 linhas += [f"- **{p.pais}:** {p.como_retratou}" for p in av.por_pais]
                 linhas.append("")
-            fontes: dict[str, str] = {}
-            for m in grupo["materias"]:
-                if m["tipo"] != "checagem" and m["link"]:
-                    estatal = " (estatal)" if m["estatal"] else ""
-                    fontes.setdefault(m["fonte"], f"[{m['fonte']}{estatal}]({m['link']})")
-            linhas += ["Fontes: " + ", ".join(fontes.values()), ""]
+            fontes = [f"[{m['fonte']}{' (estatal)' if m['estatal'] else ''}]({m['link']})"
+                      for m in grupo["fontes"]]
+            linhas += ["Fontes: " + ", ".join(fontes), ""]
     if descartadas:
         linhas += ["---", "", "## Descartados pela curadoria", ""]
         linhas += [f"- {g['titulo_representativo']}: {motivo}" for g, motivo in descartadas]
@@ -332,20 +379,35 @@ def main() -> None:
         for n, grupo in enumerate(candidatos, 1):
             chave = _chave(grupo)
             print(f"  [{n}/{len(candidatos)}] {grupo['titulo_representativo'][:70]}")
-            if chave in feitas:
+            if chave in feitas and feitas[chave].get("materias") == _conteudo(grupo):
                 registro = feitas[chave]
                 av = Avaliacao.model_validate(registro["avaliacao"]) if registro["avaliacao"] else None
             else:
                 av, servidor = _avaliar_com_retomada(grupo, llm, sistema, servidor)
                 feitas[chave] = {"chave": chave, "grupo": grupo["titulo_representativo"],
+                                 "materias": _conteudo(grupo),
                                  "avaliacao": av.model_dump() if av else None}
                 parcial.write_text(json.dumps(list(feitas.values()), ensure_ascii=False, indent=1), encoding="utf-8")
             if av is None:
                 descartadas.append((grupo, "o modelo não deu uma resposta válida"))
                 continue
-            av.por_pais = [p for p in av.por_pais if p.pais in grupo["paises"]][:max_paises]
-            grupo["categoria"] = "nacional" if av.sobre_o_brasil else "internacional"
+            # Daqui em diante valem só as matérias do fato, e elas precisam passar de novo nas regras.
             tem_checagem = any(m["tipo"] == "checagem" for m in grupo["materias"])
+            do_fato = _materias_do_fato(av, grupo)
+            if len(do_fato) < len(grupo["materias"]):
+                print(f"    {len(do_fato)} de {len(grupo['materias'])} matérias são do fato")
+            recorte = avaliar_regras(do_fato, regras) if do_fato else None
+            if not (av.desmentido and tem_checagem):
+                if recorte is None:
+                    descartadas.append((grupo, "o modelo não indicou as matérias do fato"))
+                    continue
+                if not recorte["aprovado"]:
+                    descartadas.append((grupo, f"{recorte['motivo_descarte']} sobre o mesmo fato ({av.fato})"))
+                    continue
+                grupo = recorte
+            paises = grupo["paises"] if grupo["comparar_paises"] else []
+            av.por_pais = [p for p in av.por_pais if p.pais in paises][:max_paises]
+            grupo["categoria"] = "nacional" if av.sobre_o_brasil else "internacional"
             if av.sensacionalista:
                 av.relevancia = max(0, av.relevancia - PENALIDADE_SENSACIONALISMO)
             if av.desmentido and tem_checagem:
@@ -369,6 +431,7 @@ def main() -> None:
         escolhidas += da_categoria[:limite]
         descartadas += [(g, f"nota {a.relevancia}, ficou fora do limite de {limite}") for g, a in da_categoria[limite:]]
 
+    escolher_links(escolhidas)
     destino = saida / f"{dia}-final.md"
     destino.write_text(relatorio_md(dia, escolhidas, descartadas), encoding="utf-8")
     print(f"{len(escolhidas)} notícias escolhidas, {len(descartadas)} descartadas.")
