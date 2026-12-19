@@ -1,54 +1,55 @@
 # Noticias de ontem - fontes RSS
-# Status: URLs NAO testadas ainda (rode checar_feeds.py no seu computador).
+# Status: URLs testadas em 18/12/2026 com checar_feeds.py (rode de novo se algum feed parar).
 # tipo: nacional | internacional | checagem
 # Cada fonte tem o pais de origem, para comparar como cada pais retratou o fato.
 # grupo (opcional): veiculos do mesmo grupo contam como UMA fonte na regra de repercussao.
 
 fontes:
   # ---------- Brasil ----------
-  - {nome: G1,             grupo: Globo, pais: BR, idioma: pt, tipo: nacional, url: "https://g1.globo.com/rss/g1/"}
-  - {nome: Folha,          grupo: Grupo Folha, pais: BR, idioma: pt, tipo: nacional, url: "https://feeds.folha.uol.com.br/emcimadahora/rss091.xml"}
-  - {nome: BBC Brasil,     pais: BR, idioma: pt, tipo: nacional, url: "https://feeds.bbci.co.uk/portuguese/rss.xml"}
-  - {nome: Agencia Brasil, pais: BR, idioma: pt, tipo: nacional, url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"}
-  - {nome: CNN Brasil,     pais: BR, idioma: pt, tipo: nacional, url: "https://www.cnnbrasil.com.br/feed/"}
+  - {nome: G1,             grupo: Globo, pais: BR, idioma: pt, tipo: nacional, url: "https://g1.globo.com/rss/g1/", sitemap: "https://g1.globo.com/sitemap/g1/{dia:%Y/%m/%d}_1.xml", sitemap_filtro: "/noticia/"}
+  - {nome: Folha,          grupo: Grupo Folha, pais: BR, idioma: pt, tipo: nacional, url: "https://feeds.folha.uol.com.br/emcimadahora/rss091.xml", sitemap: "https://www1.folha.uol.com.br/news-sitemap.xml"}
+  - {nome: BBC Brasil,     pais: BR, idioma: pt, tipo: nacional, url: "https://feeds.bbci.co.uk/portuguese/rss.xml", sitemap: ["https://www.bbc.com/sitemaps/https-sitemap-com-news-1.xml", "https://www.bbc.com/sitemaps/https-sitemap-com-news-2.xml", "https://www.bbc.com/sitemaps/https-sitemap-com-news-3.xml"], sitemap_filtro: "/portuguese/"}
+  - {nome: Agencia Brasil, pais: BR, idioma: pt, tipo: nacional, url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", sitemap: "https://agenciabrasil.ebc.com.br/googlenews.xml"}
+  - {nome: CNN Brasil,     pais: BR, idioma: pt, tipo: nacional, url: "https://www.cnnbrasil.com.br/feed/", sitemap: "https://www.cnnbrasil.com.br/sitemap-news.xml"}
   - {nome: Poder360,       pais: BR, idioma: pt, tipo: nacional, url: "https://www.poder360.com.br/feed/"}
   - {nome: UOL,            grupo: Grupo Folha, pais: BR, idioma: pt, tipo: nacional, url: "https://rss.uol.com.br/feed/noticias.xml"}
 
   # ---------- Checagem (usadas para derrubar boatos, nao contam como repercussao) ----------
-  - {nome: Aos Fatos,      pais: BR, idioma: pt, tipo: checagem, url: "https://www.aosfatos.org/noticias/feed/"}
-  - {nome: Lupa,           pais: BR, idioma: pt, tipo: checagem, url: "https://lupa.uol.com.br/feed/"}
+  - {nome: Aos Fatos,      pais: BR, idioma: pt, tipo: checagem, url: "https://www.aosfatos.org/noticias/feed/", sitemap: "https://www.aosfatos.org/sitemap-news.xml"}
+  - {nome: Lupa,           pais: BR, idioma: pt, tipo: checagem, url: "https://lupa.uol.com.br/feed/", sitemap: "https://lupa.uol.com.br/news-sitemap.xml"}
 
   # ---------- Internacionais (por pais) ----------
-  - {nome: NYT World,        pais: US, idioma: en, tipo: internacional, url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"}
+  - {nome: NYT World,        pais: US, idioma: en, tipo: internacional, url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", sitemap: "https://www.nytimes.com/sitemaps/new/news.xml.gz", sitemap_filtro: "/world/"}
   - {nome: NPR,              pais: US, idioma: en, tipo: internacional, url: "https://feeds.npr.org/1001/rss.xml"}
-  - {nome: BBC World,        pais: GB, idioma: en, tipo: internacional, url: "https://feeds.bbci.co.uk/news/world/rss.xml"}
-  - {nome: Guardian World,   pais: GB, idioma: en, tipo: internacional, url: "https://www.theguardian.com/world/rss"}
-  - {nome: Le Monde,         pais: FR, idioma: fr, tipo: internacional, url: "https://www.lemonde.fr/rss/une.xml"}
+  - {nome: BBC World,        pais: GB, idioma: en, tipo: internacional, url: "https://feeds.bbci.co.uk/news/world/rss.xml", sitemap: ["https://www.bbc.com/sitemaps/https-sitemap-com-news-1.xml", "https://www.bbc.com/sitemaps/https-sitemap-com-news-2.xml", "https://www.bbc.com/sitemaps/https-sitemap-com-news-3.xml"], sitemap_filtro: "/news/"}
+  - {nome: Guardian World,   pais: GB, idioma: en, tipo: internacional, url: "https://www.theguardian.com/world/rss", sitemap: "https://www.theguardian.com/sitemaps/news.xml", sitemap_filtro: "/world/"}
+  - {nome: Le Monde,         pais: FR, idioma: fr, tipo: internacional, url: "https://www.lemonde.fr/rss/une.xml", sitemap: "https://www.lemonde.fr/sitemap_news.xml"}
   - {nome: France 24,        pais: FR, idioma: en, tipo: internacional, url: "https://www.france24.com/en/rss"}
-  - {nome: DW,               pais: DE, idioma: en, tipo: internacional, url: "https://rss.dw.com/rdf/rss-en-all"}
+  - {nome: DW,               pais: DE, idioma: en, tipo: internacional, url: "https://rss.dw.com/rdf/rss-en-all", sitemap: "https://www.dw.com/en/news-sitemap.xml"}
   - {nome: Spiegel Intl,     pais: DE, idioma: en, tipo: internacional, url: "https://www.spiegel.de/international/index.rss"}
   - {nome: El Pais,          pais: ES, idioma: es, tipo: internacional, url: "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"}
-  - {nome: RTP,              pais: PT, idioma: pt, tipo: internacional, url: "https://www.rtp.pt/noticias/rss"}
-  - {nome: Clarin,           pais: AR, idioma: es, tipo: internacional, url: "https://www.clarin.com/rss/lo-ultimo/"}
-  - {nome: La Nacion,        pais: AR, idioma: es, tipo: internacional, url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/"}
-  - {nome: El Universal,     pais: MX, idioma: es, tipo: internacional, url: "https://www.eluniversal.com.mx/rss.xml"}
+  - {nome: RTP,              pais: PT, idioma: pt, tipo: internacional, url: "https://www.rtp.pt/noticias/rss", sitemap: "https://www.rtp.pt/noticias/sitemap"}
+  - {nome: Clarin,           pais: AR, idioma: es, tipo: internacional, url: "https://www.clarin.com/rss/lo-ultimo/", sitemap: "https://www.clarin.com/sitemaps/sitemap_google_news.xml"}
+  - {nome: La Nacion,        pais: AR, idioma: es, tipo: internacional, url: "https://www.lanacion.com.ar/arc/outboundfeeds/rss/", sitemap: "https://www.lanacion.com.ar/sitemap-news.xml"}
+  - {nome: El Universal,     pais: MX, idioma: es, tipo: internacional, url: "https://www.eluniversal.com.mx/arc/outboundfeeds/rss/?outputType=xml"}
   - {nome: CBC World,        pais: CA, idioma: en, tipo: internacional, url: "https://www.cbc.ca/webfeed/rss/rss-world"}
-  - {nome: China Daily,      pais: CN, idioma: en, tipo: internacional, url: "https://www.chinadaily.com.cn/rss/world_rss.xml", estatal: true}
+  - {nome: ECNS,             pais: CN, idioma: en, tipo: internacional, url: "https://www.ecns.cn/rss/rss.xml", estatal: true}
   - {nome: CGTN,             pais: CN, idioma: en, tipo: internacional, url: "https://www.cgtn.com/subscribe/rss/section/world.xml", estatal: true}
-  - {nome: SCMP,             pais: HK, idioma: en, tipo: internacional, url: "https://www.scmp.com/rss/91/feed"}
+  - {nome: SCMP,             pais: HK, idioma: en, tipo: internacional, url: "https://www.scmp.com/rss/91/feed", sitemap: "https://www.scmp.com/sitemap/google-news.xml"}
   - {nome: TASS,             pais: RU, idioma: en, tipo: internacional, url: "https://tass.com/rss/v2.xml", estatal: true}
-  - {nome: Kyiv Independent, pais: UA, idioma: en, tipo: internacional, url: "https://kyivindependent.com/rss/"}
-  - {nome: The Hindu,        pais: IN, idioma: en, tipo: internacional, url: "https://www.thehindu.com/news/international/feeder/default.rss"}
+  - {nome: Kyiv Independent, pais: UA, idioma: en, tipo: internacional, url: "https://kyivindependent.com/news-archive/rss/", sitemap: "https://kyivindependent.com/news-sitemap.xml"}
+  - {nome: The Hindu,        pais: IN, idioma: en, tipo: internacional, url: "https://www.thehindu.com/news/international/feeder/default.rss", sitemap: "https://www.thehindu.com/sitemap/googlenews/all/all.xml", sitemap_filtro: "/news/international/"}
   - {nome: Japan Times,      pais: JP, idioma: en, tipo: internacional, url: "https://www.japantimes.co.jp/feed/"}
-  - {nome: Al Jazeera,       pais: QA, idioma: en, tipo: internacional, url: "https://www.aljazeera.com/xml/rss/all.xml"}
-  - {nome: Times of Israel,  pais: IL, idioma: en, tipo: internacional, url: "https://www.timesofisrael.com/feed/"}
-  - {nome: News24,           pais: ZA, idioma: en, tipo: internacional, url: "https://feeds.news24.com/articles/news24/TopStories/rss"}
+  - {nome: Al Jazeera,       pais: QA, idioma: en, tipo: internacional, url: "https://www.aljazeera.com/xml/rss/all.xml", sitemap: "https://www.aljazeera.com/news-sitemap.xml"}
+  - {nome: Haaretz,          pais: IL, idioma: en, tipo: internacional, url: "https://www.haaretz.com/srv/haaretz-latest-headlines", sitemap: "https://www.haaretz.com/news-sitemap-content.xml"}
+  - {nome: News24,           pais: ZA, idioma: en, tipo: internacional, url: "https://www.news24.com/arc/outboundfeeds/rss/?outputType=xml", sitemap: "https://www.news24.com/arc/outboundfeeds/sitemap-news/{dia:%Y-%m-%d}/"}
   - {nome: ABC Australia,    pais: AU, idioma: en, tipo: internacional, url: "https://www.abc.net.au/news/feed/2942460/rss.xml"}
 
 regras:
   janela: "dia anterior, 00:00 a 23:59 no fuso America/Sao_Paulo"
   fuso: America/Sao_Paulo
-  similaridade_minima: 0.55  # 0 a 1; mais alto = grupos mais rigorosos
+  relevancia_minima: 5      # 0 a 10; nota minima da LLM local para a noticia entrar
+  similaridade_minima: 0.6  # 0 a 1; mais alto = grupos mais rigorosos
   nacional:
     min_veiculos: 3          # mesmo fato em pelo menos 3 veiculos diferentes
   internacional:
@@ -64,3 +65,43 @@ regras:
   limite_diario:
     nacionais: 5
     internacionais: 5
+
+# LLM local usada na curadoria (curadoria.py). Servidor compativel com a API da OpenAI.
+# Se o servidor nao estiver no ar, o script roda o comando `iniciar` e desliga no fim.
+# Modelo: Qwen3.6-35B-A3B, escolhido em 19/12/2026. Precisa da GPU livre (cerca de 12,6 GB de VRAM):
+# feche jogos, o ComfyUI e o llama-server da Eva antes de rodar.
+llm:
+  url: http://127.0.0.1:8131/v1
+  modelo: ""                 # vazio = o modelo que o servidor carregou
+  temperatura: 0.2
+  espera_inicio: 600         # segundos; o modelo tem 21 GB e demora a carregar do disco
+  iniciar:
+    - "%LOCALAPPDATA%/llama.cpp/b12597/llama-server.exe"
+    - "-m"
+    - "D:/Programacao/eva/models/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved-Q4_K_M.gguf"
+    - "--alias"
+    - "qwen3.6-35b"
+    - "--host"
+    - "127.0.0.1"            # nunca exposto na rede
+    - "--port"
+    - "8131"
+    - "-ngl"
+    - "99"
+    - "-c"
+    - "16384"
+    - "-np"
+    - "1"                    # 1 slot: o contexto inteiro para cada pedido
+    - "-fa"
+    - "on"
+    - "-ctk"
+    - "q8_0"
+    - "-ctv"
+    - "q8_0"
+    - "--jinja"
+    - "--reasoning"
+    - "off"                  # sem modo de raciocinio: responde direto em JSON
+    - "--load-mode"
+    - "none"
+    - "--n-cpu-moe"
+    - "18"                   # parte do modelo fica na RAM: nao cabe toda nos 16 GB da placa
+    - "--no-webui"

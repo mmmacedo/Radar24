@@ -1,6 +1,9 @@
 """Agrupa matérias sobre o mesmo fato e aplica as regras de repercussão."""
 from __future__ import annotations
 
+import re
+import unicodedata
+
 import numpy as np
 from sklearn.cluster import AgglomerativeClustering
 
@@ -30,19 +33,45 @@ def agrupar(itens: list[dict], similaridade_minima: float, modelo: str = MODELO_
         linkage="average",
         distance_threshold=1 - similaridade_minima,
     ).fit_predict(vetores)
-    grupos: dict[int, list[dict]] = {}
-    for item, rotulo in zip(itens, rotulos):
-        grupos.setdefault(int(rotulo), []).append(item)
-    return list(grupos.values())
+    indices: dict[int, list[int]] = {}
+    for n, rotulo in enumerate(rotulos):
+        indices.setdefault(int(rotulo), []).append(n)
+    return [[itens[n] for n in grupo] for grupo in _podar(indices.values(), vetores, similaridade_minima)]
+
+
+def _podar(grupos, vetores: np.ndarray, similaridade_minima: float) -> list[list[int]]:
+    """Tira de cada grupo as matérias que destoam do centro do grupo.
+    O agrupamento por média às vezes junta assuntos diferentes em grupos grandes
+    (ex.: um acidente na Dutra com uma receita). Quem sai vira grupo de uma matéria só."""
+    vetores = np.asarray(vetores, dtype=float)
+    normas = np.linalg.norm(vetores, axis=1, keepdims=True)
+    vetores = vetores / np.where(normas == 0, 1, normas)
+    resultado = []
+    for grupo in grupos:
+        grupo = list(grupo)
+        while len(grupo) > 2:
+            centro = vetores[grupo].mean(axis=0)
+            centro /= np.linalg.norm(centro) or 1
+            similaridades = vetores[grupo] @ centro
+            pior = int(np.argmin(similaridades))
+            if similaridades[pior] >= similaridade_minima:
+                break
+            resultado.append([grupo.pop(pior)])
+        resultado.append(grupo)
+    return resultado
 
 
 def avaliar(grupo: list[dict], regras: dict) -> dict:
     """Mede a repercussão de um grupo e decide se ele entra."""
     noticias = [i for i in grupo if i["tipo"] != "checagem"]
     checagens = [i for i in grupo if i["tipo"] == "checagem"]
-    veiculos = {i["grupo"] for i in noticias}
+    veiculos = _veiculos_independentes(noticias)
     paises = sorted({i["pais"] for i in noticias})
-    categoria = "nacional" if paises == ["BR"] else "internacional"
+    # Nacional quando a maioria dos veículos é brasileira (um show em Fortaleza citado
+    # por um jornal argentino continua nacional).
+    brasileiros = len({i["grupo"] for i in noticias if i["pais"] == "BR"})
+    estrangeiros = len({i["grupo"] for i in noticias if i["pais"] != "BR"})
+    categoria = "nacional" if brasileiros > estrangeiros else "internacional"
     regra = regras[categoria]
 
     motivo = None
@@ -57,12 +86,30 @@ def avaliar(grupo: list[dict], regras: dict) -> dict:
         "aprovado": motivo is None,
         "motivo_descarte": motivo,
         "n_veiculos": len(veiculos),
+        "n_veiculos_br": len({v for v in veiculos if any(i["grupo"] == v and i["pais"] == "BR" for i in noticias)}),
         "paises": paises,
         "comparar_paises": comparar,
         "tem_checagem": bool(checagens),  # o passo 3 (IA) decide se confirma ou desmente
         "titulo_representativo": _titulo_central(noticias or grupo),
         "materias": sorted(grupo, key=lambda i: (i["pais"], i["fonte"])),
     }
+
+
+def _normalizar(titulo: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", titulo.lower()).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", sem_acento).strip()
+
+
+def _veiculos_independentes(noticias: list[dict]) -> set[str]:
+    """Veículos do mesmo grupo contam como um. Um texto republicado com o mesmo título
+    em outro veículo (ex.: matéria da BBC Brasil na Folha e no G1) também conta como um."""
+    dono_do_titulo: dict[str, str] = {}
+    veiculos = set()
+    for item in sorted(noticias, key=lambda i: i["publicado"]):
+        titulo = _normalizar(item["titulo"])
+        dono = dono_do_titulo.setdefault(titulo, item["grupo"]) if titulo else item["grupo"]
+        veiculos.add(dono)
+    return veiculos
 
 
 def _titulo_central(itens: list[dict]) -> str:
